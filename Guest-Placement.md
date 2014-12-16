@@ -15,7 +15,9 @@ The daemon watches the "/queue" prefix. On a new entry, it will then get the gue
 * Find all hypervisors with these subnets
 * Select hypervisors that are "alive" - have active heartbeats
 * select hypervisors that have available resources by subtracting current deployed guests from hypervisors resources (disk and memory)
-* randomly select a hypervisor and make an HTTP call to its agent API. on failure, select a different hypervisor until none are left.
+* randomly select a hypervisor
+* reserve an IP address on subnet that hypervisor has for selected network
+* make an HTTP call to hypervisor agent API. on failure, release IP and select a different hypervisor until none are left.
 * record status (where?)
 
 Initially, only a single placement can happen at a time. TODO: performance test.
