@@ -6,6 +6,6 @@ We could run dhcpd on each host, but this may cause a "reply storm."
 
 We could run dhcp-relay on each host, but we'd also have the same issues with "reply storms."
 
-We could "elect" a couple of servers in each subnet to run dhcpd. We'd have to have a mechanism to either automatically detect this, or we'd need to expose config options to set this. For lochness, in it's simplicity, we may want to be more explicit rather than trying to be "cute" and automate it.
+We could "elect" a couple of servers in each subnet to run dhcpd. We'd have to have a mechanism to either automatically detect this, or we'd need to expose config options to set this. For lochness, in it's simplicity, we may want to be more explicit rather than trying to be "cute" and automate it. Could just use a metadata key "dhcpd" and if set to true, then setup dhcpd?
 
 
