@@ -1,0 +1,1 @@
+DHCP is handled by [ISC](http://www.isc.org) dhcpd.  Configs are generated using [confd](https://github.com/kelseyhightower/confd) and the information stored in etcd.
