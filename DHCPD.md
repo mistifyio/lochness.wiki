@@ -1,5 +1,13 @@
 DHCP is handled by [ISC](http://www.isc.org) dhcpd.  Configs are generated using [confd](https://github.com/kelseyhightower/confd) and the information stored in etcd.  
 
+For now, we run DHCPD on each host. For small number of nodes in initial LochNess, this is fine.  
+
+DHCPD configs are generated using confd. Both Guest and Hypervisors are in the config.
+
+_Original Page_
+
+The text below was part of the original post and is kept here as the discussion is still open.
+
 Some thoughts:
 
 We could run dhcpd on each host, but this may cause a "reply storm."  
