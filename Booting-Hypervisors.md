@@ -5,9 +5,8 @@ Hypervisors net boot from this initial one:
 - DHCP server running on another hypervisor responds with address, etc, including a bootfile.
 - Hypervisor requests the boot file - which is the first stage of iPXE - via TFTP.
 - Hypervisor the does a second DHCP request with the user-class set to iPXE.
-- DHCP server checks the flag and returns a URL to the Hypervisor. The URL will include some identifying attribute of the Hypervisor (like IP address)
+- DHCP server checks the flag and returns a URL to the [[ipxe configuration service]].
 - Hypervisor does a GET of the URL.
-- the iPXE "app server" looks at the query string and uses the IP there to lookup the Hypervisor. It returns a custom iPXE config that include url's for the correct versioned kernel and initrd for the Hypervisor.
+- the [[ipxe configuration service]] looks at the query string and uses the IP there to lookup the Hypervisor. It returns a custom iPXE config that include url's for the correct versioned kernel and initrd for the Hypervisor.
 - Hypervisor, using iPXE, fetches this kernel and initrd and boots.
 
-Initially all of these components can run on the same host. In the future, something like skydns can be used with "well known" service names.
