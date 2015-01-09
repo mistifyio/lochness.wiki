@@ -6,7 +6,7 @@ Some Assumptions:
 
 Each Hypervisor in the config store (etcd, currently) has a "services" tree that simply has the service name as the key and a "bool" as the value.  Services that should run on the hypervisor are "true."
 
-Each Hypervisor runs a local copy of [Ansible](http://docs.ansible.com. A "wrapper" queries etcd and generates a simple local inventory file with host vars for simple config options and service status.  In general, Ansible never talks to etcd.  Ansible is ran out of cron and can also watch a key in etcd.
+Each Hypervisor runs a local copy of [Ansible](http://docs.ansible.com). A "wrapper" queries etcd and generates a simple local inventory file with host vars for simple config options and service status.  In general, Ansible never talks to etcd.  Ansible is ran out of cron and can also watch a key in etcd.
 
 Each service has a role in Ansible and each role has an "enable" and "disable" tasks file. Enable tasks set up any configs, including systemd unit files, and enables the service. Disable tasks disable the service.  Each service includes a "side-car" service that registers it in etcd with a TTL.
 
