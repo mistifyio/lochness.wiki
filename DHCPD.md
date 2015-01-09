@@ -1,18 +1,7 @@
-DHCP is handled by [ISC](http://www.isc.org) dhcpd.  Configs are generated using [confd](https://github.com/kelseyhightower/confd) and the information stored in etcd.  
+See [[Configuration-Management-and-Service-Discovery]]
 
-For now, we run DHCPD on each host. For small number of nodes in initial LochNess, this is fine.  
+DHCP is handled by [ISC](http://www.isc.org) dhcpd.  On selected Hypervisors, config management maintains and initial shell config - `/etc/dhcpd/dhcpd.conf` - and sets up [confd](https://github.com/kelseyhightower/confd) to manage configurations for hypervisors - `/etc/dhcpd/hypervisors.conf` - and guests - `/etc/dhcpd/guests.conf`.  Confd is used here as changes need to be noticed quickly.
 
-DHCPD configs are generated using confd. Both Guest and Hypervisors are in the config. Hypervisors have net boot and ipxe information.
+For Hypervisors, the configs set up the [necessary information](http://ipxe.org/cfg/user-class) for ipxe.  The "next-file" for the iPXE boot is set to the [[ipxe configuration service]] at the well known "ipxe.services.lochness.local" name.
 
-_Original Page_
-
-The text below was part of the original post and is kept here as the discussion is still open.
-
-Some thoughts:
-
-We could run dhcpd on each host, but this may cause a "reply storm."  
-
-We could run dhcp-relay on each host, but we'd also have the same issues with "reply storms."
-
-We could "elect" a couple of servers in each subnet to run dhcpd. We'd have to have a mechanism to either automatically detect this, or we'd need to expose config options to set this. For lochness, in it's simplicity, we may want to be more explicit rather than trying to be "cute" and automate it. Could just use a metadata key "dhcpd" and if set to true, then setup dhcpd?
-
+DNS servers are set to the servers that have registered with the [[DNS Services]].
