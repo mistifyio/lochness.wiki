@@ -52,6 +52,31 @@ The agent is now working on actually creating the guest.
     * if done, it will change the JOB status to "guest-create-done" and update any metadata about the guest as needed in etcd
     * if not done, it will release the task with a delay. repeat
 
+## Guest DELETE
+
+- dartmoor
+    - adds a job to etcd
+    - adds a task with delete "action" to worker tube
+
+- dover
+    * reserves the task from the "dover" tube
+    * gets job from etcd
+    * issues DELETE to hypervisor
+    * changes the job status to "hey-go-check-if-its-done-deleting"  action
+    * "releases" the task in beanstalk with a delay of 10(?) seconds.  This basically is a shortcut way to re-enqueue the same task/job
+
+The agent is now working on actually deleting the guest.
+
+- dover
+    * reserves the task from the "dover" tube
+    * if of the correct action (from above) it will do a GET to the hypervisor
+    * if done, it will change the JOB status to "guest-delete-done" and update any metadata about the guest as needed in etcd
+    * if done, free the IP, etc, from the guest and mark as "deleted"
+    * if not done, it will release the task with a delay. repeat
+
+XXX: should we remove the guest from etcd or just mark as deleted and prune later?
+
+
 ## Guest Actions
 Reboot, power off, start, etc. Can all be handled in the same way.
 
