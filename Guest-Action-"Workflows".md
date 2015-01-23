@@ -51,3 +51,17 @@ The agent is now working on actually creating the guest.
     * if of the correct action (from above) it will do a GET to the hypervisor
     * if done, it will change the JOB status to "guest-create-done" and update any metadata about the guest as needed in etcd
     * if not done, it will release the task with a delay. repeat
+
+## Guest Actions
+Reboot, power off, start, etc. Can all be handled in the same way.
+
+- dartmoor
+    - adds a job to etcd
+    - adds a task with appropriate action ("reboot", "power-off", etc) to worker tube
+
+- dover
+    * reserves the task from the "dover" tube
+    * gets job from etcd
+    * issues appropriate action to hypervisor
+    * updates job status in etcd
+    * deletes task from tube
