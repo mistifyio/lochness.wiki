@@ -6,7 +6,7 @@ This is also a mixture of suggested technical implementations as well.
 
 ## Tech stack additions
 
-Just use [beanstalkd](http://kr.github.io/beanstalkd/) rather than trying to implement a queue on top of etcd.  This will avoid any queue implementation bugs from clouding any other inevitiable issues.  For now, just use a single beanstalkd server for lochness.  We can discover/configure it via etcd and ansible as we do other services.  Later, we can build in "resiliency."
+Just use [beanstalkd](http://kr.github.io/beanstalkd/) rather than trying to implement a queue on top of etcd.  This will avoid any queue implementation bugs from clouding any other inevitiable issues.  For now, just use a single beanstalkd server for lochness.  We can discover/configure it via etcd and ansible as we do other services.  Later, we can build in "resiliency."  Beanstalk is really just used to "wake up" the worker daemons downstream rather than having them loop over the job list looking for things to do.
 
 Also, two additional daemons:
 - [loveland](http://en.wikipedia.org/wiki/Loveland_frog) - the "placement daemon". A single instance - protected by a cluster wide lock - is ran.  It only selects hypervisors for new guests (and the metadata shuffling involved).  It does not communicate with agents.
