@@ -1,92 +1,101 @@
 # Introduction
 
-As we began coding various parts of lochness, it became obvious that we needed to write down how the various workflows would actually happen rather than just hacking on code.  This outlines three workflows: guest creation, deletion, and reboot.  Reboot was chosen as it is representative of several other actions - power-off, etc.
+This outlines three guest-related workflows: creation, deletion, and reboot.  Reboot was chosen as it is representative of several other actions manipulating an existing guest - power-off, etc.
 
-This is also a mixture of suggested technical implementations as well.
 
-## Tech stack additions
+## Tech stack
 
-Just use [beanstalkd](http://kr.github.io/beanstalkd/) rather than trying to implement a queue on top of etcd.  This will avoid any queue implementation bugs from clouding any other inevitiable issues.  For now, just use a single beanstalkd server for lochness.  We can discover/configure it via etcd and ansible as we do other services.  Later, we can build in "resiliency."  Beanstalk is really just used to "wake up" the worker daemons downstream rather than having them loop over the job list looking for things to do.
+The job queue uses [beanstalkd](http://kr.github.io/beanstalkd/) rather than trying to implement a queue on top of etcd. For now, a a single beanstalkd server is used for lochness.  It is discovered/configured via etcd and ansible as other services.  Later, "resiliency" can be added. The queue is used for ordering and easier notification for the worker daemons, though listing and looping over the jobs prefix in etcd would be possible.
 
 Also, two additional daemons:
-- [loveland](http://en.wikipedia.org/wiki/Loveland_frog) - the "placement daemon". A single instance - protected by a cluster wide lock - is ran.  It only selects hypervisors for new guests (and the metadata shuffling involved).  It does not communicate with agents.
-- [dover](http://en.wikipedia.org/wiki/Dover_Demon) - the "worker daemon".  Multiple instances may be ran.  This handles the actual communication with agents and updating of metadata.
+- [loveland](https://github.com/mistifyio/lochness/tree/master/cmd/loveland) - the "guest placement daemon". A single instance - protected by a cluster wide lock - is ran.  It only selects hypervisors for new guests (and the metadata shuffling involved).  It does not communicate with `mistfy-agent` hypervisors.
+- [dover](https://github.com/mistifyio/lochness/tree/master/cmd/dover) - the "worker daemon".  Multiple instances may be ran.  This handles the actual communication with `mistify-agent` hypervisors and updating of metadata.
 
-A "job" primitive will be added to loch ness.  This allows jobs to be persisted, even after they are "done."  The jobs may have ttl or we may have a "reaper" daemon to remove/archive old jobs.
+Tasks in the beanstalks are just IDs for jobs. Jobs are persisted to etcd and remain after completion. Jobs have a TTL of 24 hours.
 
-[dartmoor](http://mostlyghosts.com/the-beast-of-dartmoor-only-a-legend/) is the "guest API" (not the agent) is the HTTP API that end users interact with and it will be the "official" way to view jobs.
+[waheela](https://github.com/mistifyio/lochness/tree/master/cmd/waheela) is the "guest API" (not the agent), an HTTP API that end users interact with and is the "official" way to view jobs. The command line tool [guest](https://github.com/mistifyio/lochness/tree/master/cmd/guest) can be used for more convenient interaction with waheela.
 
 # Workflows
 
 ## Guest Creation
+1. End user makes request to `waheela` to create guest with guest data, directly or via `guest`
+1. `waheela` processes request
+	1. Basic validation of guest data
+	1. Creates guest data stub in etcd, without hypervisor or ip specified
+	1. Creates a job referencing the guest with an action for hypervisor selection
+	1. Adds a task to the creation beanstalk tube
+	1. Returns guest object JSON and job ID to user. The rest of the process is asynchronous and the end user can request job status by ID via `guest` / `waheela`.
+1. `loveland` processes job
+	1. Reserves task from the creation tube
+	1. Basic validation on job and guest
+	1. Selects hypervisor for guest based on various criteria.
+	1. Saves hypervisor selection in guest data
+	1. Updates job with an action for creation
+	1. Adds a task to the work beanstalk tube
+1. `dover` begins processing job
+	1. Reserves the task from the work tube
+	1. Makes request to the hypervisor's `mistify-agent` to create guest
+	1. Updates job with the remote job id (`mistify-agent` has a local job queue), start time, and working status
+	1. "Release"/Requeue task in work beanstalk tube.
+	
+The `mistify-agent` works on actually creating the guest.
 
-- End user POSTs to dartmoor
-- dartmoor
-    * does basic validation
-    * adds a "Stub" guest to etcd (ie, no hypervisor or ip - just flavor, etc)
-    * creates a Job that references the guest with action of "create"
-    * adds a task to the "loveland" beanstalk tube (the task is just the job id)
-    * returns job ID to end user
+1. `dover` monitors job
+	1. Reserves task from worker tube
+	1. Makes request to hypervisor's `mistify-agent` to check job status
+	1. If incomplete:
+		1. "Release"/Requeue in work beanstalk tube after brief delay to check again.
+	1. If complete/errored:
+		1. Update any necessary metadata
+		1. Update job with finish time and final status (and error if applicable)
+		1. Delete task from beanstalk
 
-The rest of the workflow is asynchronous.  The end user can request job status via dartmoor.
-
-- loveland
-    * reserves the task from the "loveland" tube
-    * does validation such as does the job exist, is there a stub guest, etc
-    * selects a candidate hypervisor and updates the guest
-    * changes the job to the "go-tell-the-hypervisor-to-really-create" action (TODO: what should action be called??)
-    * deletes task from the "loveland" tube
-    * adds task to the "dover" beanstalk tube
-
-- dover
-    * reserves the task from the "dover" tube
-    * POSTs to the selected hypervisor
-    * changes the job status to "hey-go-check-if-its-done-creating"  action (TODO: what should action be called??)
-    * "releases" the task in beanstalk with a delay of 10(?) seconds.  This basically is a shortcut way to re-enqueue the same task/job
-
-The agent is now working on actually creating the guest.
-
-- dover
-    * reserves the task from the "dover" tube
-    * if of the correct action (from above) it will do a GET to the hypervisor
-    * if done, it will change the JOB status to "guest-create-done" and update any metadata about the guest as needed in etcd
-    * if not done, it will release the task with a delay. repeat
 
 ## Guest DELETE
+1. End user makes request to `waheela` to delete guest, directly or via `guest`
+1. `waheela` processes request
+	1. Creates a job referencing the guest with an action for guest deletion
+	1. Adds a task to the work beanstalk tube
+	1. Returns guest object JSON and job ID to user. The rest of the process is asynchronous and the end user can request job status by ID via `guest` / `waheela`.
+1. `dover` begins processing job
+	1. Reserves the task from the work tube
+	1. Makes request to the hypervisor's `mistify-agent` to delete guest
+	1. Updates job with the remote job id (`mistify-agent` has a local job queue), start time, and working status
+	1. "Release"/Requeue task in work beanstalk tube.
+	
+The `mistify-agent` works on actually deleting the guest.
 
-- dartmoor
-    - adds a job to etcd
-    - adds a task with delete "action" to worker tube
+1. `dover` monitors job
+	1. Reserves task from worker tube
+	1. Makes request to hypervisor's `mistify-agent` to check job status
+	1. If incomplete:
+		1. "Release"/Requeue in work beanstalk tube after brief delay to check again.
+	1. If complete/errored:
+		1. Remove guest from etcd, free up IP, etc.
+		1. Update job with finish time and final status (and error if applicable)
+		1. Delete task from beanstalk
 
-- dover
-    * reserves the task from the "dover" tube
-    * gets job from etcd
-    * issues DELETE to hypervisor
-    * changes the job status to "hey-go-check-if-its-done-deleting"  action
-    * "releases" the task in beanstalk with a delay of 10(?) seconds.  This basically is a shortcut way to re-enqueue the same task/job
+## Reboot Guest
+Reboot, power off, start, etc. can all be handled in the same way.
 
-The agent is now working on actually deleting the guest.
+1. End user makes request to `waheela` to reboot guest, directly or via `guest`
+1. `waheela` processes request
+	1. Creates a job referencing the guest with an action for guest reboot
+	1. Adds a task to the work beanstalk tube
+	1. Returns guest object JSON and job ID to user. The rest of the process is asynchronous and the end user can request job status by ID via `guest` / `waheela`.
+1. `dover` begins processing job
+	1. Reserves the task from the work tube
+	1. Makes request to the hypervisor's `mistify-agent` to reboot guest
+	1. Updates job with the remote job id (`mistify-agent` has a local job queue), start time, and working status
+	1. "Release"/Requeue task in work beanstalk tube.
+	
+The `mistify-agent` works on actually rebooting the guest.
 
-- dover
-    * reserves the task from the "dover" tube
-    * if of the correct action (from above) it will do a GET to the hypervisor
-    * if done, it will change the JOB status to "guest-delete-done" and update any metadata about the guest as needed in etcd
-    * if done, free the IP, etc, from the guest and mark as "deleted"
-    * if not done, it will release the task with a delay. repeat
-
-XXX: should we remove the guest from etcd or just mark as deleted and prune later?
-
-
-## Guest Actions
-Reboot, power off, start, etc. Can all be handled in the same way.
-
-- dartmoor
-    - adds a job to etcd
-    - adds a task with appropriate action ("reboot", "power-off", etc) to worker tube
-
-- dover
-    * reserves the task from the "dover" tube
-    * gets job from etcd
-    * issues appropriate action to hypervisor
-    * updates job status in etcd
-    * deletes task from tube
+1. `dover` monitors job
+	1. Reserves task from worker tube
+	1. Makes request to hypervisor's `mistify-agent` to check job status
+	1. If incomplete:
+		1. "Release"/Requeue in work beanstalk tube after brief delay to check again.
+	1. If complete/errored:
+		1. Update job with finish time and final status (and error if applicable)
+		1. Delete task from beanstalk
