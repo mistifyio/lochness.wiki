@@ -13,18 +13,18 @@ Also, two additional daemons:
 
 Tasks in the beanstalks are just IDs for jobs. Jobs are persisted to etcd and remain after completion. Jobs have a TTL of 24 hours.
 
-[waheela](https://github.com/mistifyio/lochness/tree/master/cmd/waheela) is the "guest API" (not the agent), an HTTP API that end users interact with and is the "official" way to view jobs. The command line tool [guest](https://github.com/mistifyio/lochness/tree/master/cmd/guest) can be used for more convenient interaction with waheela.
+[cguestd](https://github.com/mistifyio/lochness/tree/master/cmd/cguestd) is the "guest API" (not the agent), an HTTP API that end users interact with and is the "official" way to view jobs. The command line tool [guest](https://github.com/mistifyio/lochness/tree/master/cmd/guest) can be used for more convenient interaction with cguestd.
 
 # Workflows
 
 ## Guest Creation
-1. End user makes request to `waheela` to create guest with given configuration, directly or via `guest`
-1. `waheela` processes request
+1. End user makes request to `cguestd` to create guest with given configuration, directly or via `guest`
+1. `cguestd` processes request
 	1. Basic validation of guest data
 	1. Creates guest data stub in etcd, without hypervisor or ip specified
 	1. Creates a job referencing the guest with an action for hypervisor selection
 	1. Adds a task to the `create` beanstalk tube
-	1. Returns guest object JSON and job ID to user. The rest of the process is asynchronous and the end user can request job status by ID via `guest` / `waheela`
+	1. Returns guest object JSON and job ID to user. The rest of the process is asynchronous and the end user can request job status by ID via `guest` / `cguestd`
 1. `loveland` processes job
 	1. Reserves task from the `create` tube
 	1. Basic validation on job and guest
@@ -52,11 +52,11 @@ The `mistify-agent` works on actually creating the guest.
 
 
 ## Guest DELETE
-1. End user makes request to `waheela` to delete guest, directly or via `guest`
-1. `waheela` processes request
+1. End user makes request to `cguestd` to delete guest, directly or via `guest`
+1. `cguestd` processes request
 	1. Creates a job referencing the guest with an action for guest deletion
 	1. Adds a task to the `work` beanstalk tube
-	1. Returns guest object JSON and job ID to user. The rest of the process is asynchronous and the end user can request job status by ID via `guest` / `waheela`.
+	1. Returns guest object JSON and job ID to user. The rest of the process is asynchronous and the end user can request job status by ID via `guest` / `cguestd`.
 1. `cworkerd` begins processing job
 	1. Reserves the task from the work tube
 	1. Makes request to the hypervisor's `mistify-agent` to delete guest
@@ -78,11 +78,11 @@ The `mistify-agent` works on actually deleting the guest.
 ## Reboot Guest
 Reboot, power off, start, etc. can all be handled in the same way.
 
-1. End user makes request to `waheela` to reboot guest, directly or via `guest`
-1. `waheela` processes request
+1. End user makes request to `cguestd` to reboot guest, directly or via `guest`
+1. `cguestd` processes request
 	1. Creates a job referencing the guest with an action for guest reboot
 	1. Adds a task to the work beanstalk tube
-	1. Returns guest object JSON and job ID to user. The rest of the process is asynchronous and the end user can request job status by ID via `guest` / `waheela`
+	1. Returns guest object JSON and job ID to user. The rest of the process is asynchronous and the end user can request job status by ID via `guest` / `cguestd`
 1. `cworkerd` begins processing job
 	1. Reserves the task from the `work` tube
 	1. Makes request to the hypervisor's `mistify-agent` to reboot guest
