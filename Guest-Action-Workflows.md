@@ -8,7 +8,7 @@ This outlines three guest-related workflows: creation, deletion, and reboot.  Re
 The job queue uses [beanstalkd](http://kr.github.io/beanstalkd/) rather than trying to implement a queue on top of etcd. For now, a a single beanstalkd server is used for lochness.  It is discovered/configured via etcd and ansible as other services.  Later, "resiliency" can be added. The queue is used for ordering and easier notification for the worker daemons, though listing and looping over the jobs prefix in etcd would be possible.
 
 Also, two additional daemons:
-- [loveland](https://github.com/mistifyio/lochness/tree/master/cmd/loveland) - the "guest placement daemon". A single instance - protected by a cluster wide lock - is ran.  It only selects hypervisors for new guests (and the metadata shuffling involved).  It does not communicate with `mistfy-agent` hypervisors.
+- [cplacerd](https://github.com/mistifyio/lochness/tree/master/cmd/cplacerd) - the "guest placement daemon". A single instance - protected by a cluster wide lock - is ran.  It only selects hypervisors for new guests (and the metadata shuffling involved).  It does not communicate with `mistfy-agent` hypervisors.
 - [cworkerd](https://github.com/mistifyio/lochness/tree/master/cmd/cworkerd) - the "worker daemon".  Multiple instances may be ran.  This handles the actual communication with `mistify-agent` hypervisors and updating of metadata.
 
 Tasks in the beanstalks are just IDs for jobs. Jobs are persisted to etcd and remain after completion. Jobs have a TTL of 24 hours.
@@ -25,7 +25,7 @@ Tasks in the beanstalks are just IDs for jobs. Jobs are persisted to etcd and re
 	1. Creates a job referencing the guest with an action for hypervisor selection
 	1. Adds a task to the `create` beanstalk tube
 	1. Returns guest object JSON and job ID to user. The rest of the process is asynchronous and the end user can request job status by ID via `guest` / `cguestd`
-1. `loveland` processes job
+1. `cplacerd` processes job
 	1. Reserves task from the `create` tube
 	1. Basic validation on job and guest
 	1. Selects hypervisor for guest based on criteria
