@@ -9,7 +9,7 @@ The job queue uses [beanstalkd](http://kr.github.io/beanstalkd/) rather than try
 
 Also, two additional daemons:
 - [loveland](https://github.com/mistifyio/lochness/tree/master/cmd/loveland) - the "guest placement daemon". A single instance - protected by a cluster wide lock - is ran.  It only selects hypervisors for new guests (and the metadata shuffling involved).  It does not communicate with `mistfy-agent` hypervisors.
-- [dover](https://github.com/mistifyio/lochness/tree/master/cmd/dover) - the "worker daemon".  Multiple instances may be ran.  This handles the actual communication with `mistify-agent` hypervisors and updating of metadata.
+- [cworkerd](https://github.com/mistifyio/lochness/tree/master/cmd/cworkerd) - the "worker daemon".  Multiple instances may be ran.  This handles the actual communication with `mistify-agent` hypervisors and updating of metadata.
 
 Tasks in the beanstalks are just IDs for jobs. Jobs are persisted to etcd and remain after completion. Jobs have a TTL of 24 hours.
 
@@ -32,7 +32,7 @@ Tasks in the beanstalks are just IDs for jobs. Jobs are persisted to etcd and re
 	1. Saves selected hypervisor in guest data
 	1. Updates job with an action for creation
 	1. Adds a task to the `work` beanstalk tube
-1. `dover` begins processing job
+1. `cworkerd` begins processing job
 	1. Reserves the task from the `work` tube
 	1. Makes request to the hypervisor's `mistify-agent` to create guest
 	1. Updates job with the remote job id (`mistify-agent` has a local job queue), start time, and working status
@@ -40,7 +40,7 @@ Tasks in the beanstalks are just IDs for jobs. Jobs are persisted to etcd and re
 	
 The `mistify-agent` works on actually creating the guest.
 
-1. `dover` monitors job
+1. `cworkerd` monitors job
 	1. Reserves task from worker tube
 	1. Makes request to hypervisor's `mistify-agent` to check job status
 	1. If incomplete:
@@ -57,7 +57,7 @@ The `mistify-agent` works on actually creating the guest.
 	1. Creates a job referencing the guest with an action for guest deletion
 	1. Adds a task to the `work` beanstalk tube
 	1. Returns guest object JSON and job ID to user. The rest of the process is asynchronous and the end user can request job status by ID via `guest` / `waheela`.
-1. `dover` begins processing job
+1. `cworkerd` begins processing job
 	1. Reserves the task from the work tube
 	1. Makes request to the hypervisor's `mistify-agent` to delete guest
 	1. Updates job with the remote job id (`mistify-agent` has a local job queue), start time, and working status
@@ -65,7 +65,7 @@ The `mistify-agent` works on actually creating the guest.
 	
 The `mistify-agent` works on actually deleting the guest.
 
-1. `dover` monitors job
+1. `cworkerd` monitors job
 	1. Reserves task from worker tube
 	1. Makes request to hypervisor's `mistify-agent` to check job status
 	1. If incomplete:
@@ -83,7 +83,7 @@ Reboot, power off, start, etc. can all be handled in the same way.
 	1. Creates a job referencing the guest with an action for guest reboot
 	1. Adds a task to the work beanstalk tube
 	1. Returns guest object JSON and job ID to user. The rest of the process is asynchronous and the end user can request job status by ID via `guest` / `waheela`
-1. `dover` begins processing job
+1. `cworkerd` begins processing job
 	1. Reserves the task from the `work` tube
 	1. Makes request to the hypervisor's `mistify-agent` to reboot guest
 	1. Updates job with the remote job id (`mistify-agent` has a local job queue), start time, and working status
@@ -91,7 +91,7 @@ Reboot, power off, start, etc. can all be handled in the same way.
 	
 The `mistify-agent` works on actually rebooting the guest.
 
-1. `dover` monitors job
+1. `cworkerd` monitors job
 	1. Reserves task from worker tube
 	1. Makes request to hypervisor's `mistify-agent` to check job status
 	1. If incomplete:
